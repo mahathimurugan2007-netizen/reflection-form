@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Share your reflection</title>
+<style>
+  :root{
+    --ink:#1f2a2e; --muted:#5d6b70; --paper:#f6f8f7; --card:#ffffff;
+    --line:#d5dedb; --accent:#1f6f6b; --accent-dark:#175450; --warn:#b3261e; --ok:#1d7a3e;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --ink:#e8eeec; --muted:#9db0ab; --paper:#101716; --card:#18211f;
+      --line:#2c3b38; --accent:#4fb3ac; --accent-dark:#7fd0ca; --warn:#ff8a80; --ok:#6fdc8c; }
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Georgia,"Times New Roman",serif;background:var(--paper);color:var(--ink);line-height:1.6}
+  main{max-width:640px;margin:0 auto;padding:clamp(20px,5vw,56px) 18px}
+  h1{font-size:clamp(1.7rem,5vw,2.4rem);line-height:1.2;margin:0 0 10px}
+  .invite{color:var(--muted);margin:0 0 28px;font-size:1.05rem}
+  form{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:clamp(18px,4vw,30px)}
+  label{display:block;font-weight:bold;margin:0 0 6px}
+  .hint{font-weight:normal;color:var(--muted);font-size:.9rem}
+  textarea,input{width:100%;font:inherit;padding:12px;border:1px solid var(--line);border-radius:8px;background:transparent;color:inherit}
+  textarea{min-height:200px;resize:vertical}
+  textarea:focus,input:focus,button:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+  .field{margin-bottom:22px}
+  .counter{display:flex;justify-content:space-between;font-family:system-ui,sans-serif;font-size:.9rem;color:var(--muted);margin-top:6px}
+  .counter.over{color:var(--warn);font-weight:bold}
+  .error{color:var(--warn);font-family:system-ui,sans-serif;font-size:.88rem;min-height:1.2em;margin-top:4px}
+  button{font:inherit;font-family:system-ui,sans-serif;font-weight:600;width:100%;padding:14px;border:0;border-radius:8px;background:var(--accent);color:#fff;cursor:pointer}
+  button:hover{background:var(--accent-dark)}
+  button:disabled{opacity:.6;cursor:wait}
+  #status{margin-top:16px;font-family:system-ui,sans-serif;text-align:center}
+  #status.ok{color:var(--ok)} #status.fail{color:var(--warn)}
+  .hp{position:absolute;left:-9999px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Share your reflection</h1>
+  <p class="invite">We would love to hear what is on your mind. Write a few lines in your own words. Your reflection helps others feel less alone.</p>
+
+  <form id="form" novalidate>
+    <div class="field">
+      <label for="reflection">Your reflection</label>
+      <textarea id="reflection" name="reflection" placeholder="Write your thoughts here..." aria-describedby="count reflection-err"></textarea>
+      <div class="counter" id="counter"><span id="count">0 / 300 words</span><span id="left">300 left</span></div>
+      <div class="error" id="reflection-err"></div>
+    </div>
+
+    <div class="field">
+      <label for="email">Email <span class="hint">(we will send a confirmation here)</span></label>
+      <input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com">
+      <div class="error" id="email-err"></div>
+    </div>
+
+    <div class="field">
+      <label for="whatsapp">WhatsApp number <span class="hint">(optional)</span></label>
+      <input id="whatsapp" name="whatsapp" type="tel" autocomplete="tel" placeholder="+91 98765 43210">
+      <div class="error" id="whatsapp-err"></div>
+    </div>
+
+    <!-- Spam trap: real people never fill this -->
+    <input class="hp" id="website" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+
+    <button type="submit" id="submit">Submit reflection</button>
+    <div id="status" role="status" aria-live="polite"></div>
+  </form>
+</main>
+
+<script>
+  // 1) Paste your Google Apps Script Web App URL here (ends with /exec)
+  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwsgWH5r9YidoZo5ahREcRkAvobzkCsMKLwLBLLv1KhulAbj7fsERL1o22tgRJrKeiB/exec";
+  const MAX_WORDS = 300;
+
+  const $ = id => document.getElementById(id);
+  const textarea = $("reflection"), counter = $("counter");
+
+  // Count words: split on whitespace, ignore empty pieces
+  function countWords(text){
+    const t = text.trim();
+    return t ? t.split(/\s+/).length : 0;
+  }
+
+  // Live counter + hard limit (trims extra words, e.g. when pasting)
+  function updateCounter(){
+    let words = countWords(textarea.value);
+    if (words > MAX_WORDS){
+      const parts = textarea.value.trim().split(/\s+/).slice(0, MAX_WORDS);
+      textarea.value = parts.join(" ");
+      words = MAX_WORDS;
+    }
+    $("count").textContent = words + " / " + MAX_WORDS + " words";
+    $("left").textContent = (MAX_WORDS - words) + " left";
+    counter.classList.toggle("over", words >= MAX_WORDS);
+  }
+  textarea.addEventListener("input", updateCounter);
+
+  function validate(){
+    let ok = true;
+    const set = (id, msg) => { $(id).textContent = msg; if (msg) ok = false; };
+    set("reflection-err", countWords(textarea.value) === 0 ? "Please write your reflection." : "");
+    const email = $("email").value.trim();
+    set("email-err", /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) ? "" : "Enter a valid email address.");
+    const wa = $("whatsapp").value.trim();
+    set("whatsapp-err", !wa || /^\+?[0-9\s-]{8,15}$/.test(wa) ? "" : "Enter 8 to 15 digits, or leave this blank.");
+    return ok;
+  }
+
+  $("form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const status = $("status");
+    status.className = ""; status.textContent = "";
+    if ($("website").value) return;          // bot detected
+    if (!validate()) return;
+    if (SCRIPT_URL.startsWith("PASTE")){
+      status.className = "fail";
+      status.textContent = "Setup needed: add your Google Apps Script URL in index.html.";
+      return;
+    }
+
+    const btn = $("submit");
+    btn.disabled = true; btn.textContent = "Submitting...";
+    const body = new URLSearchParams({
+      reflection: textarea.value.trim(),
+      email: $("email").value.trim(),
+      whatsapp: $("whatsapp").value.trim()
+    });
+    try{
+      // no-cors: Apps Script does not send CORS headers, so we cannot read the reply.
+      await fetch(SCRIPT_URL, { method:"POST", mode:"no-cors", body });
+      status.className = "ok";
+      status.textContent = "Thank you! Your reflection is submitted. Check your email for confirmation.";
+      $("form").reset(); updateCounter();
+    }catch(err){
+      status.className = "fail";
+      status.textContent = "Could not submit. Check your internet and try again.";
+    }finally{
+      btn.disabled = false; btn.textContent = "Submit reflection";
+    }
+  });
+</script>
+</body>
+</html>
